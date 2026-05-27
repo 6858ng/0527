@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8" />
+<title>魚類AR生態導覽 | 沉浸式學習體驗</title>
+
+<!-- 導入 A-Frame 核心與 MindAR 圖像追蹤擴充元件 -->
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.4.2/dist/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+<style>
+  /* 全域重置，確保相機畫面填滿視窗，無滾動條 */
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: system-ui, 'Segoe UI', 'Noto Sans TC', 'PingFang TC', 'Microsoft YaHei', sans-serif;
+  }
+
+  a-scene {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* 隱藏 MindAR 預設的載入/掃描/錯誤 UI，保持畫面乾淨 */
+  .mindar-ui-loading,
+  .mindar-ui-error,
+  .mindar-ui-scanning {
+    display: none !important;
+  }
+
+  /* 底部浮動資訊卡 - 毛玻璃質感，易讀且不影響AR操作 */
+  #info-card {
+    display: none;
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 85%;
+    max-width: 600px;
+    background: rgba(10, 25, 30, 0.92);
+    backdrop-filter: blur(16px);
+    color: #fefef7;
+    padding: 20px 24px;
+    border-radius: 40px;
+    font-size: 16px;
+    line-height: 1.45;
+    z-index: 9999;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.2) inset;
+    border: none;
+    pointer-events: none;  /* 讓點擊穿透到AR畫面，避免干擾 */
+    transition: opacity 0.2s ease;
+  }
+
+  #info-card h2 {
+    margin: 0 0 10px 0;
+    font-size: 26px;
+    font-weight: 700;
+    color: #FFE3A4;
+    border-left: 5px solid #FFB347;
+    padding-left: 14px;
+    letter-spacing: -0.3px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .info-label {
+    font-weight: 600;
+    background: rgba(255, 215, 140, 0.2);
+    padding: 4px 12px;
+    border-radius: 40px;
+    font-size: 13px;
+    display: inline-block;
+    margin-right: 10px;
+    backdrop-filter: blur(4px);
+    letter-spacing: 0.5px;
+  }
+
+  .info-content {
+    margin: 8px 0;
+  }
+
+  hr {
+    margin: 14px 0 8px;
+    border: none;
+    height: 1px;
+    background: rgba(255, 245, 200, 0.25);
+  }
+
+  .eco-tag {
+    font-size: 13px;
+    opacity: 0.85;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  /* 手機友善調整字體 */
+  @media (max-width: 640px) {
+    #info-card {
+      padding: 16px 20px;
+      width: 88%;
+      bottom: 18px;
+      border-radius: 32px;
+    }
+    #info-card h2 {
+      font-size: 22px;
+    }
+    .info-label {
+      font-size: 11px;
+      padding: 3px 10px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- 動態資訊面板: 當辨識到魚類圖卡時會更新內容 -->
+<div id="info-card"></div>
+
+<!-- A-Frame AR 場景 -->
+<a-scene
+  mindar-image="
+    imageTargetSrc: targets.mind;
+    autoStart: true;
+    uiLoading: no;
+    uiScanning: no;
+    uiError: no;
+    filterMinCF: 0.75;
+    filterBeta: 0.01;
+    missTolerance: 5;
+  "
+  color-space="sRGB"
+  renderer="colorManagement: true; physicallyCorrectLights: true; antialias: true"
+  vr-mode-ui="enabled: false"
+  device-orientation-permission-ui="enabled: false"
+>
+
+  <!-- 相機: 保持預設，讓 mindar 控制追蹤視角 -->
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+  <!-- =============================================================== -->
+  <!-- 採用「平面模型 + 透明材質」徹底解決黑色方塊問題                 -->
+  <!-- 不使用傳統球體/方塊預設材質，改用 a-plane + PNG 透明底圖        -->
+  <!-- 若使用者提供的圖片為 png/jpg 皆可正常顯示，背景不會出現黑框     -->
+  <!-- =============================================================== -->
+
+  <!-- 目標索引 0 : 小丑魚 -->
+  <a-entity mindar-image-target="targetIndex: 0" id="target-0">
+    <a-plane
+      src="fish0.png"
+      position="0 0 0"
+      width="1.1"
+      height="0.77"
+      transparent="true"
+      side="double"
+      material="transparent: true; opacity: 1.0; shader: standard; roughness: 0.3; metalness: 0.05"
+      rotation="0 0 0"
+    ></a-plane>
+    <!-- 增加微幅的漂浮動畫增加趣味 (不影響追蹤識別) -->
+    <a-animation attribute="position" dur="2200" easing="ease-in-out" repeat="indefinite"
+      from="0 0.01 0" to="0 0.05 0" direction="alternate"></a-animation>
+  </a-entity>
+
+  <!-- 目標索引 1 : 吳郭魚 -->
+  <a-entity mindar-image-target="targetIndex: 1" id="target-1">
+    <a-plane
+      src="fish1.png"
+      position="0 0 0"
+      width="1.1"
+      height="0.77"
+      transparent="true"
+      side="double"
+      material="transparent: true; opacity: 1.0; shader: standard; roughness: 0.4"
+    ></a-plane>
+    <a-animation attribute="position" dur="2400" easing="ease-in-out" repeat="indefinite"
+      from="0 0.00 0" to="0 0.06 0" direction="alternate"></a-animation>
+  </a-entity>
+
+  <!-- 目標索引 2 : 鮭魚 -->
+  <a-entity mindar-image-target="targetIndex: 2" id="target-2">
+    <a-plane
+      src="fish2.png"
+      position="0 0 0"
+      width="1.1"
+      height="0.77"
+      transparent="true"
+      side="double"
+      material="transparent: true; opacity: 1.0"
+    ></a-plane>
+    <a-animation attribute="position" dur="2600" easing="ease-in-out" repeat="indefinite"
+      from="0 0.02 0" to="0 0.07 0" direction="alternate"></a-animation>
+  </a-entity>
+
+  <!-- 目標索引 3 : 鱸魚 -->
+  <a-entity mindar-image-target="targetIndex: 3" id="target-3">
+    <a-plane
+      src="fish3.png"
+      position="0 0 0"
+      width="1.1"
+      height="0.77"
+      transparent="true"
+      side="double"
+      material="transparent: true; opacity: 1.0"
+    ></a-plane>
+    <a-animation attribute="position" dur="2300" easing="ease-in-out" repeat="indefinite"
+      from="0 0.01 0" to="0 0.05 0" direction="alternate"></a-animation>
+  </a-entity>
+
+  <!-- 額外環境光源，使平面的顏色更自然 (不會有強烈陰影，保留圖片明亮度) -->
+  <a-light type="ambient" intensity="0.65" color="#FEF9E6"></a-light>
+  <a-light type="directional" intensity="0.8" position="1 2 1.5" color="#FFF5E0"></a-light>
+  <a-light type="directional" intensity="0.4" position="-1 1 -1.5" color="#B0D0FF"></a-light>
+
+</a-scene>
+
+<script>
+  (function() {
+    // =========================================================================
+    // ★★★★★ 生態資料庫 ★★★★★
+    // 請確保與訓練 targets.mind 的圖片索引順序一致 (0:小丑魚,1:吳郭魚,2:鮭魚,3:鱸魚)
+    // 擴充更豐富的生態與食性說明，讓AR體驗更具教育意義
+    // =========================================================================
+    const indexToFish = {
+      0: {
+        name: "小丑魚",
+        environment: "🌊 溫暖的珊瑚礁海域 (印度-太平洋海域)",
+        food: "🦐 藻類、小型浮游生物、海葵共生的殘餌",
+        edible: "⚠️ 不可食用｜普遍為觀賞魚，非食用魚種",
+        ecology: "🌸 與海葵形成互利共生，保護珊瑚礁生態，並清除海葵寄生蟲；極具觀賞價值，海洋保育象徵。"
+      },
+      1: {
+        name: "吳郭魚",
+        environment: "🏞️ 淡水湖泊、水庫、河川下游及養殖池",
+        food: "🌿 藻類、水生植物、有機碎屑、小型無脊椎動物 (雜食性)",
+        edible: "✅ 可食用｜肉質細嫩，台灣常見家常魚種 (乾煎、紅燒佳餚)",
+        ecology: "📈 成長快速且抗病力強，但為強勢外來種，可能壓縮原生魚種生存空間，需監控生態平衡。"
+      },
+      2: {
+        name: "鮭魚",
+        environment: "❄️ 冷水海域 (北太平洋/北大西洋)，繁殖季溯溪至淡水河流產卵",
+        food: "🦑 小魚、磷蝦、甲殼類、水生昆蟲",
+        edible: "✅ 可食用｜頂級食用魚，富含Omega-3脂肪酸，炙烤或生食皆受歡迎",
+        ecology: "🌍 溯溪洄游行為促進營養鹽傳輸，但過度捕撈與氣候變遷威脅族群，永續海洋指標物種。"
+      },
+      3: {
+        name: "鱸魚",
+        environment: "🌊 海水沿岸、河口域、紅樹林區 (部分可降海產卵)",
+        food: "🐟 以小魚、蝦、蟹類為主 (掠食性肉食魚類)",
+        edible: "✅ 可食用｜肉質細嫩鮮美，適合清蒸、煮湯，為宴會常見料理",
+        ecology: "⚖️ 身為高階掠食者，控制生態系中小型魚類數量，維持水域健康。但養殖逃逸可能影響野生基因。"
+      }
+    };
+
+    const infoPanel = document.getElementById("info-card");
+    if (!infoPanel) console.warn("警告: 找不到 #info-card 元素");
+
+    // 建立精美的資訊卡片內容 (友善閱讀)
+    function buildEcoCardHTML(fish) {
+      if (!fish) return `<div style="padding:8px;">⚠️ 無法載入魚類資訊</div>`;
+      // 根據食用標籤加入不同的小圖示風格
+      let edibleIcon = fish.edible.includes("✅") ? "🍽️ 食用推薦" : "🐚 保育觀賞";
+      return `
+        <h2> 🐟 ${fish.name}</h2>
+        <div class="info-content"><span class="info-label">🌍 棲息環境</span> ${fish.environment}</div>
+        <div class="info-content"><span class="info-label">🍽️ 食性特徵</span> ${fish.food}</div>
+        <div class="info-content"><span class="info-label">🍴 食用資訊</span> ${fish.edible}</div>
+        <div class="info-content"><span class="info-label">🌿 生態解說</span> ${fish.ecology}</div>
+        <hr />
+        <div class="eco-tag">✨ ${edibleIcon} · 尊重自然生命，落實永續漁業 ✨</div>
+      `;
+    }
+
+    // 防抖機制: 避免短時間內相同目標反覆觸發導致面板閃爍 (強化使用者體驗)
+    let activeTargetIndex = null;       // 當前正在顯示的魚類索引
+    let timeoutId = null;
+
+    // 清楚顯示新魚種資訊
+    function showFishInfo(index, fishData) {
+      if (!infoPanel || !fishData) return;
+      // 如果正要顯示的魚類與當前相同，則不重複刷新 (避免不必要的DOM操作)
+      if (activeTargetIndex === index) return;
+
+      // 清除之前的延遲關閉任務
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+
+      // 更新資訊面板內容與顯示
+      infoPanel.innerHTML = buildEcoCardHTML(fishData);
+      infoPanel.style.display = "block";
+      activeTargetIndex = index;
+      console.log(`🎯 AR辨識成功 | 目標索引: ${index} -> 魚種: ${fishData.name}`);
+    }
+
+    function hideFishInfo() {
+      if (!infoPanel) return;
+      // 延遲關閉，避免目標短暫遺失時立刻消失 (保留閱讀緩衝)
+      if (timeoutId) clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => {
+        // 如果目前沒有活躍目標或已被新目標取代，則關閉面板
+        if (activeTargetIndex === null) {
+          infoPanel.style.display = "none";
+        }
+        timeoutId = null;
+      }, 180);
+    }
+
+    // 明確關閉面板(當真正遺失時且無其他追蹤目標)
+    function resetAndHide() {
+      if (timeoutId) clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => {
+        if (activeTargetIndex !== null) {
+          // 沒有新目標觸發，可以關閉
+          activeTargetIndex = null;
+          if (infoPanel) infoPanel.style.display = "none";
+          console.log("👀 所有目標皆遺失，資訊面板關閉");
+        }
+        timeoutId = null;
+      }, 220);
+    }
+
+    // 獲取所有追蹤目標實體，並綁定 targetFound / targetLost 事件
+    // 另外增加防呆機制：確保target.mind檔案存在且圖片資源可讀取，但即使缺圖也可繼續AR
+    for (let idx = 0; idx <= 3; idx++) {
+      const targetEntity = document.querySelector(`#target-${idx}`);
+      if (!targetEntity) {
+        console.warn(`⚠️ 未找到 #target-${idx} 實體，請檢查 a-entity 的 id 是否正確`);
+        continue;
+      }
+
+      const fishData = indexToFish[idx];
+      if (!fishData) {
+        console.error(`❌ 索引 ${idx} 對應的魚類資料不存在，請補齊 indexToFish 內容`);
+        continue;
+      }
+
+      // 當目標圖片被鏡頭辨識到時觸發
+      const onFoundHandler = () => {
+        // 如果前一個不同目標正在顯示，直接覆蓋，清除隱藏計時器
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+          timeoutId = null;
+        }
+        showFishInfo(idx, fishData);
+      };
+
+      // 當目標追蹤遺失時觸發 (但若還有其他辨識到的目標，面板不會錯誤關閉)
+      const onLostHandler = () => {
+        // 僅當目前作用中的索引恰好是這個遺失的目標時才需要考慮關閉
+        if (activeTargetIndex === idx) {
+          // 延遲一下給系統轉換其他目標時間 (避免瞬間切換時面板閃爍)
+          setTimeout(() => {
+            // 再次確認目前作用中的索引是否還是這個已遺失的目標，並且沒有被新的found覆蓋
+            if (activeTargetIndex === idx) {
+              // 如果沒有立刻被其他目標重新觸發，我們就執行面板隱藏計時
+              resetAndHide();
+            }
+          }, 50);
+        }
+      };
+
+      // 綁定事件
+      targetEntity.addEventListener("targetFound", onFoundHandler);
+      targetEntity.addEventListener("targetLost", onLostHandler);
+      
+      // 同時為了更穩健，也可以監聽自定義的 ar-target-visible 但官方使用 targetFound/Lost 即可
+      console.log(`🐠 已綁定追蹤器: targetIndex ${idx} -> ${fishData.name}`);
+    }
+
+    // 額外補充: 由於mind-ar初始化需要時間，檢查影像資源是否存在的提示（不影響功能）
+    // 為了避免主控台誤解，友善提示使用者確認 fish0~3.png 圖片檔
+    const imageFiles = ["fish0.png", "fish1.png", "fish2.png", "fish3.png"];
+    imageFiles.forEach((imgFile) => {
+      const testImg = new Image();
+      testImg.onload = () => console.log(`🖼️ 圖片資源正常: ${imgFile}`);
+      testImg.onerror = () => console.warn(`⚠️ 請確認圖片是否存在: ${imgFile}，若無圖片AR模型會顯示空白平面，但不影響辨識資訊卡功能`);
+      testImg.src = imgFile;
+    });
+
+    // 顯示啟動成功訊息，並提示需要相機權限（由使用者點擊授權）
+    console.log("🚀 魚類AR生態導覽已啟動 | 請將鏡頭對準訓練圖片 (targets.mind)");
+    // 針對 iOS / 安卓 自動觸發權限提示: a-scene 會自動要求 camera 權限
+    const sceneEl = document.querySelector("a-scene");
+    if (sceneEl && sceneEl.components && sceneEl.components["mindar-image"]) {
+      console.log("✅ MindAR 圖像追蹤模組已載入，等待用戶授權相機");
+    } else {
+      console.log("🔍 確認 MindAR 元件待啟動中");
+    }
+
+    // 修復部分手機觸控/畫面鎖定的問題: 增加手勢防止body滾動
+    document.body.addEventListener("touchmove", (e) => {
+      // 避免在AR場景滑動時滾動整個頁面 (但保留內部控制)
+      if (e.target.closest("a-scene")) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+  })();
+</script>
+</body>
+</html>
